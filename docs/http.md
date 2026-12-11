@@ -17,8 +17,19 @@
 | POST | /v1/publish | revision、expected_generation、可选校验字段 |
 | POST | /v1/rollback | expected_generation、target_generation |
 | POST | /v1/operate | command、payload、expected_generation |
+| POST | /v1/orders（别名 /v1/spare-orders、/v1/permits） | 备件单请求：`query`（含 `text` 与 `clearance` 实测尺寸）、可选 `source` 显式选定出处、可选 `counter` |
+| GET | /v1/orders | 当前身份的备件单列表（publisher 可看全部），`limit` 默认 50 |
+| GET | /v1/orders/<order_id> | 读取备件单及其冻结的签章原话、出处坐标与附件要求 |
+| GET / POST | /v1/orders/<order_id>/recheck | 按当前已发布材料复核冻结引文；勘误失效返回 `citation_invalidated` |
 | GET | /v1/audit | after |
 | GET | /v1/measurements | generation |
+
+备件单与净空规则：
+
+- 查询文本或 `clearance` 字段中的尺寸统一换算为毫米后精确匹配：`30 cm`、`300 mm`、`三十厘米` 同为 300 mm；`3 m` 为 3000 mm，不会误配。
+- 同一尺寸有多份同日有效签章材料时，默认引用纸印版次较新者（排序 `-revision`），响应含 `source`、`quotation`（开单时逐字冻结）、`quotation_digest` 与 `attachment`（申请人需准备的附件）；可用 `source: {"id": ...}` 在同尺寸命中集合内显式选择。
+- 勘误沿用卷号、条款号和纸印版次、仅改签章正文时：新单引用更正文本；旧单 recheck 返回 `status=citation_invalidated`、`reason=signed_text_errata` 与中文 `message/notice`，响应不携带更正后的 `quotation`。原文未变的材料其单据仍返回 `status=cited` 与原话。
+- 开单对 viewer/editor/publisher 开放（`orders` 权限）；POST recheck 可无请求体，也支持带 `{}` 的 POST。
 
 变更请求需指定 Idempotency-Key。同账号使用相同键重放内容会读回原结果。换内容须换键。
 输入错误、未授权、版本冲突分别返回 400、401/403、409。错误响应带 error 和 message。

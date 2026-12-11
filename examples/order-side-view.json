@@ -1,0 +1,11 @@
+{
+  "counter": "counter-2",
+  "source": {"id": "CLR-30CM-GW-V4"},
+  "query": {
+    "text": "clearance 30 cm",
+    "zone": "market",
+    "overlay": "heritage",
+    "kind": "wayfinding",
+    "as_of": 20261211
+  }
+}

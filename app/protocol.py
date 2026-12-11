@@ -7,12 +7,17 @@ from app.jsoncodec import MAX_BODY, load, object_value
 def read_body(handler):
     if handler.headers.get("Transfer-Encoding"):
         raise BusinessError("Chunked request bodies are unsupported")
-    if handler.headers.get_content_type() != "application/json":
-        raise BusinessError("Content-Type must be application/json")
     lengths = handler.headers.get_all("Content-Length", [])
+    if not lengths:
+        # Bodyless POST to an action endpoint (e.g. order recheck).
+        return {}
     if len(lengths) != 1 or not lengths[0].isascii() or not lengths[0].isdecimal():
         raise BusinessError("Provide a valid Content-Length")
     count = int(lengths[0])
+    if count == 0:
+        return {}
+    if handler.headers.get_content_type() != "application/json":
+        raise BusinessError("Content-Type must be application/json")
     if not 0 < count <= MAX_BODY:
         raise PayloadTooLarge("JSON body must contain between 1 byte and 1 MiB")
     raw = handler.rfile.read(count)
@@ -43,6 +48,10 @@ def query_integer(query, field, default=None, optional=False):
     return int(raw)
 
 
+ORDER_ROOTS = ("/v1/orders", "/v1/spare-orders", "/v1/permits")
+ORDER_PREFIXES = tuple(root + "/" for root in ORDER_ROOTS)
+
+
 def dispatch_get(service, actor, path, query):
     if path == "/v1/profile":
         return service.profile()
@@ -55,6 +64,17 @@ def dispatch_get(service, actor, path, query):
         return {"events": service.events(actor, query_integer(query, "after", 0))}
     if path == "/v1/measurements":
         return service.measurements(actor, query_integer(query, "generation"))
+    if path in ORDER_ROOTS:
+        return service.list_orders(actor, query_integer(query, "limit", 50))
+    for prefix in ORDER_PREFIXES:
+        if path.startswith(prefix):
+            remainder = path[len(prefix):].strip("/")
+            if remainder.endswith("/recheck"):
+                order_id = remainder[:-len("/recheck")].strip("/")
+                if order_id:
+                    return service.recheck_order(actor, order_id)
+            if remainder and "/" not in remainder:
+                return service.get_order(actor, remainder)
     raise Missing("No such endpoint")
 
 
@@ -65,6 +85,13 @@ def dispatch_post(service, actor, path, payload, key):
         return service.preview(actor, payload)
     if path == "/v1/feedback":
         return service.add_feedback(actor, payload)
+    if path in ORDER_ROOTS:
+        return service.create_order(actor, payload)
+    for prefix in ORDER_PREFIXES:
+        if path.startswith(prefix) and path.endswith("/recheck"):
+            order_id = path[len(prefix):-len("/recheck")].strip("/")
+            if order_id and "/" not in order_id:
+                return service.recheck_order(actor, order_id)
     commands = {"ingest", "stage", "publish", "rollback", "operate"}
     prefix = "/v1/"
     if path.startswith(prefix) and path[len(prefix):] in commands:

@@ -15,6 +15,10 @@ class Store:
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA foreign_keys=ON")
         db.execute("PRAGMA busy_timeout=4000")
+        # WAL already keeps readers concurrent with one writer; NORMAL avoids an
+        # fsync per transaction commit (checkpoints still sync), which keeps
+        # the four-counter opening wave inside its 80 ms p95 budget.
+        db.execute("PRAGMA synchronous=NORMAL")
         return db
 
     def initialize(self):
@@ -23,10 +27,12 @@ class Store:
             version = db.execute("PRAGMA user_version").fetchone()[0]
             if version > VERSION:
                 raise Unavailable("Database was written by a newer version")
+            # Every statement is IF NOT EXISTS / CREATE INDEX IF NOT EXISTS, so
+            # applying the schema on an older database also adds new tables.
+            for statement in SCHEMA.split(";"):
+                if statement.strip():
+                    db.execute(statement)
             if version != VERSION:
-                for statement in SCHEMA.split(";"):
-                    if statement.strip():
-                        db.execute(statement)
                 db.execute(f"PRAGMA user_version={VERSION}")
 
     @contextmanager

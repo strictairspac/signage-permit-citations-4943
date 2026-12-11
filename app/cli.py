@@ -52,6 +52,10 @@ def command_handler(args, service, actor):
         return {"events": service.events(actor, args.after)}
     if command == "measurements":
         return service.measurements(actor, args.generation)
+    if command == "order":
+        return service.create_order(actor, input_file(args.input))
+    if command == "order-recheck":
+        return service.recheck_order(actor, args.order_id)
     body = input_file(args.input)
     if command == "search":
         return service.search(actor, body, args.observe)
@@ -69,6 +73,11 @@ def main(argv=None):
         actor = cli_actor(args.actor, args.role)
         if args.command == "walkthrough":
             result = walkthrough()
+            print(dump(result))
+            return 0 if result["passed"] else 2
+        if args.command == "scenario":
+            from app.scenario_run import run_scenario
+            result = run_scenario()
             print(dump(result))
             return 0 if result["passed"] else 2
         service = CatalogService(args.db)

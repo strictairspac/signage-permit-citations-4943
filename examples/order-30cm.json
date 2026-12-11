@@ -1,0 +1,10 @@
+{
+  "counter": "counter-1",
+  "query": {
+    "text": "clearance 300 mm",
+    "zone": "market",
+    "overlay": "heritage",
+    "kind": "wayfinding",
+    "as_of": 20261211
+  }
+}

@@ -76,7 +76,17 @@ CREATE TABLE IF NOT EXISTS responses (
     created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (impression, item, event)
 );
+CREATE TABLE IF NOT EXISTS spare_orders (
+    order_id TEXT PRIMARY KEY,
+    actor TEXT NOT NULL,
+    counter TEXT NOT NULL DEFAULT '',
+    generation INTEGER,
+    body TEXT NOT NULL,
+    created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
 CREATE INDEX IF NOT EXISTS changes_by_document ON changes(document_id, change_no DESC);
 CREATE INDEX IF NOT EXISTS impression_actor ON impressions(actor, generation);
 CREATE INDEX IF NOT EXISTS journal_generation ON journal(generation, event DESC);
+CREATE INDEX IF NOT EXISTS spare_orders_actor ON spare_orders(actor, created DESC);
+CREATE INDEX IF NOT EXISTS spare_orders_generation ON spare_orders(generation);
 """

@@ -1,0 +1,9 @@
+{
+  "command": "revoke_packet",
+  "expected_generation": 1,
+  "payload": {
+    "id": "SG-51",
+    "revision": 2,
+    "reason": "Superseded packet signature"
+  }
+}
